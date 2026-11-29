@@ -326,59 +326,6 @@ useEffect(() => {
       );
 
 // SUBMIT CUSTOMER REVIEW
-const handleSubmitReview = async (e) => {
-  e.preventDefault();
-
-  if (!customer || !authToken) {
-    setAuthMode("login");
-    setShowAuth(true);
-    return;
-  }
-
-  if (!selectedProduct) return;
-
-  setReviewSubmitting(true);
-
-  try {
-    const response = await api.post(
-      "/rating-and-review",
-      {
-        product_id: selectedProduct.id,
-        score: reviewScore,
-        comment: reviewComment,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-        },
-      }
-    );
-
-    const newReview = response.data.data || response.data;
-
-    setProductReviews((previousReviews) => [
-      newReview,
-      ...previousReviews,
-    ]);
-
-    setReviewScore(5);
-    setReviewComment("");
-
-    alert("Your review was submitted successfully!");
-  } catch (error) {
-    console.error(
-      "SUBMIT REVIEW ERROR:",
-      error.response?.data || error
-    );
-
-    alert(
-      error.response?.data?.message ||
-      "Unable to submit your review. Please try again."
-    );
-  } finally {
-    setReviewSubmitting(false);
-  }
-};
 
 
       setProductReviews(filteredReviews);
@@ -396,67 +343,15 @@ const handleSubmitReview = async (e) => {
   fetchReviews();
 }, [selectedProduct]);
 
-// SUBMIT CUSTOMER REVIEW
-const handleSubmitReview = async (e) => {
-  e.preventDefault();
-
-  if (!customer || !authToken) {
-    setAuthMode("login");
-    setShowAuth(true);
-    return;
-  }
-
-  if (!selectedProduct) return;
-
-  setReviewSubmitting(true);
-
-  try {
-    const response = await api.post(
-      "/rating-and-review",
-      {
-        product_id: selectedProduct.id,
-        score: reviewScore,
-        comment: reviewComment,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-        },
-      }
-    );
-
-    const newReview = response.data.data || response.data;
-
-    setProductReviews((previousReviews) => [
-      newReview,
-      ...previousReviews,
-    ]);
-
-    setReviewScore(5);
-    setReviewComment("");
-
-    alert("Your review was submitted successfully!");
-  } catch (error) {
-    console.error(
-      "SUBMIT REVIEW ERROR:",
-      error.response?.data || error
-    );
-
-    alert(
-      error.response?.data?.message ||
-      "Unable to submit your review. Please try again."
-    );
-  } finally {
-    setReviewSubmitting(false);
-  }
-};
-
   // SAVED DATA
   const [wishlist, setWishlist] = useState(readWishlist);
   const [cart, setCart] = useState(readSavedCart);
  const [checkout, setCheckout] = useState({
   payment_method: "Cash on Delivery",
 });
+
+const [gcashNumber, setGcashNumber] = useState("");
+
 
 const customerName = customer
   ? `${customer.first_name || ""} ${customer.last_name || ""}`.trim()
@@ -523,6 +418,8 @@ const fetchOrders = async () => {
 
     const formattedOrders = savedOrders.map((savedOrder) => ({
       id: savedOrder.id,
+      payment_method: savedOrder.payment_method || "Cash on Delivery",
+      payment_status: savedOrder.payment_status || "pending",
       items: (savedOrder.items || []).map((item) => ({
         id: item.product_id,
         name: item.product?.product_name || "Product",
@@ -927,6 +824,16 @@ const removeFromCart = (productId) => {
 const placeOrder = async (event) => {
   event.preventDefault();
 
+if (checkout.payment_method === "GCash") {
+  const normalizedNumber = gcashNumber.replace(/\s+/g, "");
+
+  if (!/^09\d{9}$/.test(normalizedNumber)) {
+    setCheckoutError(
+      "Please enter a valid 11-digit GCash mobile number."
+    );
+    return;
+  }
+}
   if (cart.length === 0) return;
 
   setPlacingOrder(true);
@@ -957,6 +864,8 @@ const placeOrder = async (event) => {
     
 const order = {
   id: savedOrder.id,
+  payment_method: savedOrder.payment_method || "Cash on Delivery",
+  payment_status: savedOrder.payment_status || "pending",
   items: (savedOrder.items || []).map((item) => ({
     id: item.product_id,
     name: item.product?.product_name || "Product",
@@ -1961,18 +1870,61 @@ total: Number(
   <h3>Payment Method</h3>
 
   <select
-    value={checkout.payment_method}
-    onChange={(e) =>
-      setCheckout({
-        ...checkout,
-        payment_method: e.target.value,
-      })
-    }
-  >
-    <option value="Cash on Delivery">
-      Cash on Delivery
-    </option>
-  </select>
+  
+  value={checkout.payment_method}
+  onChange={(e) =>
+    setCheckout({
+      ...checkout,
+      payment_method: e.target.value,
+    })
+  }
+>
+  <option value="Cash on Delivery">
+    Cash on Delivery
+  </option>
+
+  <option value="GCash">
+    GCash
+  </option>
+</select>
+{checkout.payment_method === "GCash" && (
+  <div className="gcash-payment">
+    <div className="gcash-header">
+      <div>
+        <span className="gcash-label">ONLINE PAYMENT</span>
+        <h3>GCash Payment</h3>
+      </div>
+
+     
+    </div>
+
+    <p className="gcash-description">
+      Enter your GCash mobile number to continue with
+      your simulated payment.
+    </p>
+
+    <label htmlFor="gcashNumber">
+      GCash Mobile Number
+    </label>
+
+    <div className="gcash-input-wrapper">
+      <span>+63</span>
+
+      <input
+        id="gcashNumber"
+        type="tel"
+        placeholder="9XXXXXXXXX"
+        value={gcashNumber}
+        onChange={(e) => setGcashNumber(e.target.value)}
+        maxLength={11}
+      />
+    </div>
+
+    <p className="gcash-note">
+     
+    </p>
+  </div>
+)}
 
   {checkoutError && (
     <p style={{ color: "red" }}>{checkoutError}</p>
@@ -1984,7 +1936,11 @@ total: Number(
     onClick={placeOrder}
     disabled={placingOrder || !customer}
   >
-    {placingOrder ? "Placing Order..." : "Place Order"}
+    {placingOrder
+  ? "Placing Order..."
+  : checkout.payment_method === "GCash"
+    ? "Confirm Payment & Place Order"
+    : "Place Order"}
   </button>
 </div>
               </>
@@ -2098,6 +2054,18 @@ total: Number(
                     {status}
                   </span>
                 </div>
+
+                <div className="order-payment-info">
+  <p>
+    <strong>Payment Method:</strong>{" "}
+    {order.payment_method || "Cash on Delivery"}
+  </p>
+
+  <p>
+    <strong>Payment Status:</strong>{" "}
+    {order.payment_status === "paid" ? "Paid" : "Pending"}
+  </p>
+</div>
 
                 <div className="order-card-items">
                   {(Array.isArray(order.items) ? order.items : []).map(
