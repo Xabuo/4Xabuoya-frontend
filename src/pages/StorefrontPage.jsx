@@ -1,4 +1,6 @@
 import api from "../api/axios";
+import Cropper from "react-easy-crop";
+import { useCallback } from "react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -13,7 +15,48 @@ import {
 } from "lucide-react";
 import "../App.css";
 
+// CREATE CROPPED IMAGE
+const createCroppedImage = async (imageSrc, pixelCrop) => {
+  const image = new Image();
+  image.src = imageSrc;
 
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+  });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = pixelCrop.width;
+  canvas.height = pixelCrop.height;
+
+  const context = canvas.getContext("2d");
+  
+  context.drawImage(
+    image,
+    pixelCrop.x,
+    pixelCrop.y,
+    pixelCrop.width,
+    pixelCrop.height,
+    0,
+    0,
+    pixelCrop.width,
+    pixelCrop.height
+  );
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error("Could not crop the image."));
+        }
+      },
+      "image/jpeg",
+      0.95
+    );
+  });
+};
 
 const categories = [
   "Cake",
@@ -120,18 +163,49 @@ function App() {
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState("");
+
+  const [bestSellers, setBestSellers] = useState([]);
+
+  const [showAvatarEditor, setShowAvatarEditor] = useState(false);
   // PRODUCT DETAILS AND REVIEWS
-const [selectedProduct, setSelectedProduct] = useState(null);
-const [productReviews, setProductReviews] = useState([]);
-const [reviewsLoading, setReviewsLoading] = useState(false);
-const [reviewScore, setReviewScore] = useState(5);
-const [reviewComment, setReviewComment] = useState("");
-const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [productReviews, setProductReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewScore, setReviewScore] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  // AUTHENTICATION MODAL
+const [showAuth, setShowAuth] = useState(false);
+// CUSTOMER AUTHENTICATION
+const [customer, setCustomer] = useState(() => {
+  try {
+    return JSON.parse(localStorage.getItem("4xabuoya-customer"));
+  } catch {
+    return null;
+  }
+});
+
+const [authToken, setAuthToken] = useState(
+  () => localStorage.getItem("4xabuoya-token") || ""
+);
+
+  // CUSTOMER AVATAR
+  const [avatarLoading, setAvatarLoading] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  // PHOTO CROPPER
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+  const onCropComplete = useCallback((_, croppedAreaPixels) => {
+  setCroppedAreaPixels(croppedAreaPixels);
+}, []);
   const [activeOrderStatus, setActiveOrderStatus] = useState("All");
   
+ 
 // CUSTOMER AUTHENTICATION
 const handleLogout = async () => {
   try {
@@ -144,6 +218,8 @@ const handleLogout = async () => {
         },
       }
     );
+
+
   } catch (error) {
     console.error("Logout error:", error);
     console.log("AUTH TOKEN:", authToken);
@@ -159,127 +235,143 @@ const handleLogout = async () => {
 
   alert("You have logged out.");
 };
-const [customer, setCustomer] = useState(() => {
-  try {
-    return JSON.parse(
-      localStorage.getItem("4xabuoya-customer")
-    );
-  } catch {
-    return null;
-  }
-});
 
-const [authToken, setAuthToken] = useState(
-  () => localStorage.getItem("4xabuoya-token")
+// SELECT CUSTOMER AVATAR
+const handleAvatarUpload = (event) => {
+  const file = event.target.files?.[0];
+
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    setAvatarError("Please select a valid image.");
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    setAvatarError("Image must not exceed 5MB.");
+    return;
+  }
+
+  setAvatarError("");
+  setCrop({ x: 0, y: 0 });
+  setZoom(1);
+
+  setSelectedImage(URL.createObjectURL(file));
+
+  // Open the photo editor separately
+  setShowAvatarEditor(true);
+
+  // Close the account dropdown
+  setShowAccountMenu(false);
+
+  event.target.value = "";
+};
+
+// SAVE CROPPED CUSTOMER AVATAR
+const handleSaveAvatar = async () => {
+  if (!selectedImage || !croppedAreaPixels) {
+    setAvatarError("Please select and crop an image first.");
+    return;
+  }
+
+  try {
+    setAvatarLoading(true);
+    setAvatarError("");
+
+   const croppedBlob = await createCroppedImage(
+  selectedImage,
+  croppedAreaPixels
 );
 
-const [showAuth, setShowAuth] = useState(false);
-const [authMode, setAuthMode] = useState("register");
+const croppedFile = new File(
+  [croppedBlob],
+  "avatar.jpg",
+  { type: "image/jpeg" }
+);
 
-const [authForm, setAuthForm] = useState({
-  first_name: "",
-  last_name: "",
-  email: "",
-  contact_number: "",
-  address: "",
-  password: "",
-  password_confirmation: "",
-});
+console.log("CROPPED BLOB:", croppedBlob);
+console.log("BLOB TYPE:", croppedBlob.type);
+console.log("BLOB SIZE:", croppedBlob.size);
+console.log("CROPPED FILE:", croppedFile);
+console.log("FILE TYPE:", croppedFile.type);
+console.log("FILE NAME:", croppedFile.name);
 
-const [authError, setAuthError] = useState("");
-const [authLoading, setAuthLoading] = useState(false);
+const formData = new FormData();
 
-const handleAuthSubmit = async (e) => {
-  e.preventDefault();
+formData.append("avatar", croppedFile);
+formData.append("_method", "PUT");
 
-  setAuthError("");
-  setAuthLoading(true);
+    const response = await api.post(
+      `/customer/${customer.id}`,
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      }
+    );
 
-  try {
-    const endpoint =
-      authMode === "register" ? "/register" : "/login";
+    const updatedCustomer = response.data.customer;
 
-    const payload =
-      authMode === "register"
-        ? authForm
-        : {
-            email: authForm.email,
-            password: authForm.password,
-          };
-
-    const response = await api.post(endpoint, payload);
-
-    const { customer: loggedInCustomer, token } = response.data;
-
-    console.log("LOGIN RESPONSE:", response.data);
-console.log("TOKEN RECEIVED:", Boolean(token));
+    setCustomer(updatedCustomer);
 
     localStorage.setItem(
       "4xabuoya-customer",
-      JSON.stringify(loggedInCustomer)
+      JSON.stringify(updatedCustomer)
     );
 
-    localStorage.setItem("4xabuoya-token", token);
+    URL.revokeObjectURL(selectedImage);
+    setSelectedImage(null);
+    setShowAvatarEditor(false);
+    setShowAccountMenu(false);
 
-    setCustomer(loggedInCustomer);
-    setAuthToken(token);
-    setShowAuth(false);
-
-    const testAuth = await api.get("/me", {
-  headers: {
-    Authorization: `Bearer ${token}`,
-  },
-});
-
-console.log("AUTHENTICATED CUSTOMER:", testAuth.data);
-
-    setAuthForm({
-      first_name: "",
-      last_name: "",
-      email: "",
-      contact_number: "",
-      address: "",
-      password: "",
-      password_confirmation: "",
-    });
-
-    alert(
-      authMode === "register"
-        ? "Account created successfully!"
-        : "Login successful!"
-    );
   } catch (error) {
-    const errors = error.response?.data?.errors;
+  console.error(
+    "AVATAR UPLOAD ERROR:",
+    error.response?.data || error
+  );
 
-    setAuthError(
-      errors
-        ? Object.values(errors).flat().join("\n")
-        : error.response?.data?.message ||
-            "Something went wrong. Please try again."
-    );
-  } finally {
-    setAuthLoading(false);
+  console.log(
+  "VALIDATION ERRORS:",
+  JSON.stringify(error.response?.data?.errors, null, 2)
+);
+  console.log("FULL ERROR:", error.response?.data);
+
+  setAvatarError(
+    error.response?.data?.message ||
+    "Unable to upload your profile photo."
+  );
+} finally {
+    setAvatarLoading(false);
   }
 };
 
-  useEffect(() => {
+
+  
+useEffect(() => {
   const fetchProducts = async () => {
     try {
       setProductsLoading(true);
       setProductsError("");
 
-      const [productResponse, categoryResponse] = await Promise.all([
+      const [
+        productResponse,
+        categoryResponse,
+        bestSellerResponse,
+      ] = await Promise.all([
         api.get("/products"),
         api.get("/category"),
+        api.get("/products/best-sellers"),
       ]);
 
       const productData = productResponse.data.data || [];
       const categoryData = categoryResponse.data.data || [];
+      const bestSellerData = bestSellerResponse.data.data || [];
 
       console.log("PRODUCT API RESPONSE:", productResponse.data);
-      console.log("PRODUCT DATA:", productData);
+      console.log("BEST SELLERS API RESPONSE:", bestSellerResponse.data);
 
-      const formattedProducts = productData.map((product) => {
+      const formatProduct = (product) => {
         const category = categoryData.find(
           (item) => Number(item.id) === Number(product.category_id)
         );
@@ -288,17 +380,21 @@ console.log("AUTHENTICATED CUSTOMER:", testAuth.data);
           ...product,
           id: Number(product.id),
           name: product.product_name,
-          category: category?.name || "Uncategorized",
+          category: category?.name || product.category_name || "Uncategorized",
           description: product.product_description || "",
           image: product.image_url || "",
           rating: product.average_rating ?? null,
-          sold: product.sold ?? 0,
+          sold: Number(product.sold ?? product.total_sold ?? 0),
         };
-      });
+      };
 
-      setProducts(formattedProducts);
+      setProducts(productData.map(formatProduct));
+      setBestSellers(bestSellerData.map(formatProduct));
+
     } catch (error) {
       console.error("Error loading products:", error);
+      console.error("SERVER RESPONSE:", error.response?.data);
+
       setProductsError("Unable to load products. Please try again.");
     } finally {
       setProductsLoading(false);
@@ -307,6 +403,7 @@ console.log("AUTHENTICATED CUSTOMER:", testAuth.data);
 
   fetchProducts();
 }, []);
+
 
 // LOAD REVIEWS WHEN A PRODUCT IS SELECTED
 useEffect(() => {
@@ -405,6 +502,49 @@ const [orders, setOrders] = useState(() =>
   readSavedData("4xabuoya-orders")
 );
 
+// FETCH CUSTOMER NOTIFICATIONS FROM LARAVEL
+const fetchNotifications = async () => {
+  try {
+    const response = await api.get("/customer-notification", {
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+      },
+    });
+
+    const savedNotifications = response.data.data || [];
+
+    const formattedNotifications = savedNotifications.map(
+      (notification) => ({
+        id: notification.id,
+        title: notification.order_update,
+        message: notification.admin_message || "",
+        orderId: notification.order_id,
+        createdAt: notification.sent_date,
+        read: false,
+      })
+    );
+
+   setNotifications((currentNotifications) =>
+  formattedNotifications.map((notification) => {
+    const existingNotification = currentNotifications.find(
+      (item) => String(item.id) === String(notification.id)
+    );
+
+    return {
+      ...notification,
+      read: existingNotification?.read ?? false,
+    };
+  })
+);
+
+  } catch (error) {
+    console.error(
+      "FETCH NOTIFICATIONS ERROR:",
+      error.response?.data || error
+    );
+  }
+};
+
 // FETCH CUSTOMER ORDERS FROM LARAVEL
 const fetchOrders = async () => {
   try {
@@ -467,6 +607,15 @@ const fetchOrders = async () => {
 useEffect(() => {
   if (authToken) {
     fetchOrders();
+  }
+}, [authToken]);
+
+// LOAD NOTIFICATIONS WHEN CUSTOMER LOGS IN
+useEffect(() => {
+  if (authToken) {
+    fetchNotifications();
+  } else {
+    setNotifications([]);
   }
 }, [authToken]);
 
@@ -689,20 +838,7 @@ const cartItemCount = cart.reduce(
   };
 
   // NOTIFICATIONS
-  const addNotification = (title, message, orderId = null) => {
-    setNotifications((current) => [
-      {
-        id: `${Date.now()}-${Math.random()}`,
-        title,
-        message,
-        orderId,
-        createdAt: new Date().toISOString(),
-        read: false,
-      },
-      ...current,
-    ]);
-  };
-
+  
   const markAllNotificationsRead = () => {
     setNotifications((current) =>
       current.map((item) => ({ ...item, read: true }))
@@ -890,12 +1026,6 @@ total: Number(
 
     setOrders((current) => [order, ...current]);
 
-    addNotification(
-      "Order placed successfully!",
-      `Your order #${order.id} has been placed and is pending confirmation.`,
-      order.id
-    );
-
     setCart([]);
 
     setSelectedCoupon(null);
@@ -955,7 +1085,7 @@ total: Number(
     );
   });
 
-  
+  // HERE
   const renderProductCards = (items) =>
     items.length > 0 ? (
       <div className="product-grid">
@@ -1280,29 +1410,58 @@ total: Number(
 
          {customer ? (
   <div className="account-menu-wrapper">
-    <button
-      type="button"
-      className="account-avatar"
-      onClick={() => setShowAccountMenu(!showAccountMenu)}
-    >
-      <UserRound size={22} />
-    </button>
+   <button
+  type="button"
+  className="account-avatar"
+  onClick={() => setShowAccountMenu(!showAccountMenu)}
+>
+  {customer?.avatar_url ? (
+    <img
+      src={
+        customer.avatar_url.startsWith("http")
+          ? customer.avatar_url
+          : `http://127.0.0.1:8000${customer.avatar_url}`
+      }
+      alt="Profile"
+      className="account-avatar-image"
+    />
+  ) : (
+    <UserRound size={22} />
+  )}
+</button>
 
     {showAccountMenu && (
       <div className="account-dropdown">
         <h3>My Account</h3>
-        <p><strong>Name:</strong> {customerName}</p>
-        <p><strong>Email:</strong> {customer.email}</p>
-        <p><strong>Contact:</strong> {customer.contact_number}</p>
-        <p><strong>Address:</strong> {customerAddress}</p>
+       <div className="account-photo-upload">
+        <label htmlFor="avatar-upload">
+          Change Profile Photo
+        </label>
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="account-logout"
-        >
-          Log Out
-        </button>
+        <input
+          id="avatar-upload"
+          type="file"
+          accept="image/*"
+          onChange={handleAvatarUpload}
+        />
+
+        {avatarError && (
+          <p className="avatar-error">{avatarError}</p>
+        )}
+      </div>
+
+      <p><strong>Name:</strong> {customerName}</p>
+      <p><strong>Email:</strong> {customer.email}</p>
+      <p><strong>Contact:</strong> {customer.contact_number}</p>
+      <p><strong>Address:</strong> {customerAddress}</p>
+
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="account-logout"
+      >
+        Log Out
+      </button>
       </div>
     )}
   </div>
@@ -1363,6 +1522,67 @@ total: Number(
         </nav>
       </header>
 
+      {showAvatarEditor && selectedImage && (
+  <div className="product-modal-overlay">
+    <div className="avatar-editor-modal">
+      <h4>Adjust Your Photo</h4>
+
+      <div className="avatar-crop-container">
+        <Cropper
+          image={selectedImage}
+          crop={crop}
+          zoom={zoom}
+          aspect={1}
+          cropShape="round"
+          showGrid={false}
+          onCropChange={setCrop}
+          onZoomChange={setZoom}
+          onCropComplete={onCropComplete}
+        />
+      </div>
+
+      <div className="avatar-zoom-control">
+        <label>Zoom</label>
+        <input
+          type="range"
+          min={1}
+          max={3}
+          step={0.1}
+          value={zoom}
+          onChange={(event) => setZoom(Number(event.target.value))}
+        />
+      </div>
+
+      {avatarError && (
+        <p className="avatar-error">{avatarError}</p>
+      )}
+
+      <div className="avatar-editor-buttons">
+        <button
+          type="button"
+          onClick={() => {
+            URL.revokeObjectURL(selectedImage);
+            setSelectedImage(null);
+            setShowAvatarEditor(false);
+            setAvatarError("");
+          }}
+          disabled={avatarLoading}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSaveAvatar}
+          disabled={avatarLoading}
+        >
+          {avatarLoading ? "Saving..." : "Save Photo"}
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
       <main>
         {/* HOME PAGE */}
         {isHomePage && (
@@ -1407,20 +1627,20 @@ total: Number(
                   </p>
                 </div>
 
-                <span className="product-count">3 products</span>
+                <span className="product-count">
+                {Math.min(bestSellers.length, 3)} products
+              </span>
               </div>
 
               {productsLoading ? (
-  <p>Loading products...</p>
-) : productsError ? (
-  <p>{productsError}</p>
-) : (
-  renderProductCards(
-    [...products]
-      .sort((a, b) => b.sold - a.sold)
-      .slice(0, 3)
-  )
-)}
+              <p>Loading products...</p>
+            ) : productsError ? (
+              <p>{productsError}</p>
+            ) : bestSellers.length === 0 ? (
+              <p>No best-selling products yet.</p>
+            ) : (
+              renderProductCards(bestSellers.slice(0, 3))
+            )}
             </section>
           </>
         )}
@@ -1469,6 +1689,30 @@ total: Number(
                   </button>
                 ))}
               </div>
+            </section>
+
+            <section className="products-section" id="best-sellers">
+              <div className="section-heading product-heading">
+                <div>
+                  <span className="eyebrow">CUSTOMER FAVORITES</span>
+                  <h2>Best Sellers</h2>
+                  <p>Check out some of our most-loved products.</p>
+                </div>
+
+                <span className="product-count">
+                  {Math.min(bestSellers.length, 3)} products
+                </span>
+              </div>
+
+              {productsLoading ? (
+                <p>Loading products...</p>
+              ) : productsError ? (
+                <p>{productsError}</p>
+              ) : bestSellers.length === 0 ? (
+                <p>No best-selling products yet.</p>
+              ) : (
+                renderProductCards(bestSellers.slice(0, 3))
+              )}
             </section>
 
             <section className="products-section" id="products">

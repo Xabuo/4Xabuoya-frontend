@@ -60,7 +60,7 @@ input:focus-visible {
 .store {
   width: 100%;
   min-height: 100vh;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* Header */
@@ -1544,6 +1544,11 @@ input:focus-visible {
   border-radius: 12px;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
   z-index: 1000;
+
+  /* FIX DROPDOWN HEIGHT */
+  max-height: 80vh;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .account-dropdown h3 {
@@ -1901,6 +1906,7 @@ input:focus-visible {
   color: white;
 }
 
+
 /* MOBILE RESPONSIVENESS */
 @media (max-width: 600px) {
   .product-modal {
@@ -2005,5 +2011,337 @@ input:focus-visible {
     color: #987c6e;
     font-size: 12px;
     margin: 12px 0 0;
+  }
+
+}
+
+/* CUSTOMER AVATAR AND PHOTO EDITOR */
+
+.account-menu-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: visible;
+}
+
+.account-avatar {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: #f7e6dc;
+  color: #a33a2b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.account-avatar-image {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.account-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  max-height: 80vh;
+  padding: 20px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  background: #fffdfb;
+  border: 1px solid #eee5df;
+  border-radius: 12px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+  z-index: 9999;
+}
+
+.avatar-editor {
+  width: 100%;
+  margin: 15px 0;
+}
+
+.avatar-editor h4 {
+  color: #a33a2b;
+  margin: 0 0 12px;
+}
+
+.avatar-crop-container {
+  position: relative;
+  width: 100%;
+  height: 250px;
+  overflow: hidden;
+  background: #30251f;
+  border-radius: 10px;
+}
+
+.avatar-zoom-control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.avatar-zoom-control label {
+  color: #5d3931;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.avatar-zoom-control input {
+  width: 100%;
+  accent-color: #a33a2b;
+}
+
+.avatar-editor-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.avatar-editor-buttons button {
+  flex: 1;
+  min-height: 40px;
+  padding: 9px;
+  border: 1px solid #a33a2b;
+  border-radius: 7px;
+  background: white;
+  color: #a33a2b;
+  font-weight: 600;
+}
+
+.avatar-editor-buttons button:last-child {
+  background: #a33a2b;
+  color: white;
+}
+
+.avatar-editor-buttons button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.avatar-error {
+  color: #d32f2f;
+  font-size: 12px;
+}
+
+.account-photo-upload > label {
+  display: block;
+  margin: 12px 0 8px;
+  color: #a33a2b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-photo-upload input[type="file"] {
+  width: 100%;
+  max-width: 100%;
+  font-size: 12px;
+}
+
+/* GCASH PAYMENT DESIGN - ALL SCREEN SIZES */
+
+.gcash-payment {
+  background: #fffaf4;
+  border: 1px solid #ead8c8;
+  border-radius: 14px;
+  padding: 22px;
+  margin-top: 18px;
+  color: #4b302b;
+}
+
+.gcash-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.gcash-label {
+  color: #a33a2b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.gcash-header h3 {
+  margin: 5px 0;
+  color: #682d27;
+  font-size: 20px;
+}
+
+.gcash-badge {
+  background: #f1ded5;
+  color: #a33a2b;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gcash-description {
+  color: #806b61;
+  font-size: 13px;
+  line-height: 1.6;
+  margin-bottom: 18px;
+}
+
+.gcash-payment label {
+  display: block;
+  color: #5d3931;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.gcash-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: white;
+  border: 1px solid #d9bfb0;
+  border-radius: 9px;
+  padding: 0 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.gcash-input-wrapper:focus-within {
+  border-color: #a33a2b;
+  box-shadow: 0 0 0 3px rgba(163, 58, 43, 0.12);
+}
+
+.gcash-input-wrapper span {
+  color: #a33a2b;
+  font-weight: 700;
+}
+
+.gcash-input-wrapper input {
+  width: 100%;
+  border: none;
+  outline: none;
+  padding: 13px 0;
+  background: transparent;
+  color: #4b302b;
+  font-size: 14px;
+}
+
+.gcash-note {
+  color: #987c6e;
+  font-size: 12px;
+  margin: 12px 0 0;
+}
+
+/* SMALL SCREEN ACCOUNT DROPDOWN */
+
+@media (max-width: 600px) {
+  .account-dropdown {
+    width: min(300px, calc(100vw - 24px));
+    right: 0;
+    max-height: 75vh;
+  }
+
+  .avatar-crop-container {
+    height: 220px;
+  }
+
+  .gcash-payment {
+    padding: 18px;
+  }
+}
+
+/* FORCE AVATAR TO BE A PERFECT CIRCLE */
+
+.account-avatar {
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px;
+  min-height: 42px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50% !important;
+  padding: 0;
+}
+
+.account-avatar-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 50% !important;
+}
+
+.account-photo-upload input[type="file"] {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  background: #fff8f3;
+  border: 1px solid #d8b9aa;
+  border-radius: 8px;
+  color: #5b4038;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.account-photo-upload input[type="file"]::file-selector-button {
+  background: #a33a2b;
+  color: white;
+  border: none;
+  padding: 9px 14px;
+  margin-right: 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.account-photo-upload input[type="file"]::file-selector-button:hover {
+  background: #842d22;
+}
+
+/* SMALL CENTERED AVATAR EDITOR POPUP */
+
+.product-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  padding: 15px;
+  box-sizing: border-box;
+}
+
+.avatar-editor-modal {
+  width: 100%;
+  max-width: 380px;
+  padding: 22px;
+  background: #fffdfb;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+  box-sizing: border-box;
+}
+
+.avatar-editor-modal .avatar-crop-container {
+  height: 250px;
+}
+
+@media (max-width: 480px) {
+  .avatar-editor-modal {
+    max-width: 340px;
+    padding: 18px;
+  }
+
+  .avatar-editor-modal .avatar-crop-container {
+    height: 220px;
   }
 }
