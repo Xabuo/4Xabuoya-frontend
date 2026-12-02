@@ -256,7 +256,7 @@ function AdminOrdersPage() {
                 overflowX: "auto",
               }}
             >
-              <Table sx={{ minWidth: 1100 }}>
+              <Table sx={{ minWidth: 1200 }}>
                 <TableHead>
                   <TableRow
                     sx={{ backgroundColor: "#fff0e6" }}
@@ -283,6 +283,10 @@ function AdminOrdersPage() {
 
                     <TableCell>
                       <strong>Payment</strong>
+                    </TableCell>
+
+                    <TableCell>
+                    <strong>Order Type</strong>
                     </TableCell>
 
                     <TableCell>
@@ -355,8 +359,40 @@ function AdminOrdersPage() {
 
                       {/* PAYMENT */}
                       <TableCell>
-                        {order.payment_method || "N/A"}
+                        <Typography variant="body2" fontWeight={600}>
+                          {order.payment_method || "N/A"}
+                        </Typography>
+
+                        <Chip
+                          label={order.payment_status || "Pending"}
+                          color={
+                            order.payment_status === "Paid"
+                              ? "success"
+                              : order.payment_status === "Cancelled"
+                              ? "error"
+                              : "warning"
+                          }
+                          size="small"
+                          sx={{ mt: 1 }}
+                        />
                       </TableCell>
+
+                      {/* ORDER TYPE */}
+<TableCell>
+  <Chip
+    label={
+      order.fulfillment_type === "Pickup"
+        ? "Store Pickup"
+        : "Home Delivery"
+    }
+    color={
+      order.fulfillment_type === "Pickup"
+        ? "info"
+        : "success"
+    }
+    size="small"
+  />
+</TableCell>
 
                       {/* CURRENT STATUS */}
                       <TableCell>
@@ -417,16 +453,16 @@ function AdminOrdersPage() {
     e.target.style.boxShadow = "none";
   }}
 >
-  {orderStatuses.map((status) => (
-    <option
-      key={status}
-      value={status}
-      style={{
-        backgroundColor: "#fff8f0",
-        color: "#70291f",
-        padding: "10px",
-      }}
-    >
+ {orderStatuses
+  .filter((status) => {
+    if (order.fulfillment_type === "Pickup") {
+      return status !== "Shipped";
+    }
+
+    return status !== "Ready for Pickup";
+  })
+  .map((status) => (
+    <option key={status} value={status}>
       {status}
     </option>
   ))}

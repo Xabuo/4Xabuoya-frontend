@@ -161,6 +161,7 @@ function App() {
   
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
+
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState("");
 
@@ -181,6 +182,9 @@ function App() {
 const [showAuth, setShowAuth] = useState(false);
 // CUSTOMER AUTHENTICATION
 const [customer, setCustomer] = useState(() => {
+
+
+  
   try {
     return JSON.parse(localStorage.getItem("4xabuoya-customer"));
   } catch {
@@ -192,6 +196,17 @@ const [authToken, setAuthToken] = useState(
   () => localStorage.getItem("4xabuoya-token") || ""
 );
 
+// CHANGE PASSWORD STATES
+const [passwordForm, setPasswordForm] = useState({
+  current_password: "",
+  new_password: "",
+  new_password_confirmation: "",
+});
+
+const [passwordMessage, setPasswordMessage] = useState("");
+const [passwordError, setPasswordError] = useState("");
+const [passwordLoading, setPasswordLoading] = useState(false);
+const [showPasswordModal, setShowPasswordModal] = useState(false);
   // CUSTOMER AVATAR
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarError, setAvatarError] = useState("");
@@ -228,13 +243,61 @@ const handleLogout = async () => {
 
   localStorage.removeItem("4xabuoya-customer");
   localStorage.removeItem("4xabuoya-token");
+  localStorage.removeItem("4xabuoya-orders");
 
   setCustomer(null);
+  setOrders([]);
   setAuthToken("");
   setShowAccountMenu(false);
 
   alert("You have logged out.");
 };
+
+
+ // CUSTOMER: CHANGE PASSWORD
+const handleChangePassword = async (e) => {
+  e.preventDefault();
+
+  setPasswordMessage("");
+  setPasswordError("");
+  setPasswordLoading(true);
+
+  try {
+    const response = await api.put(
+      "/change-password",
+      passwordForm,
+      {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      }
+    );
+
+    setPasswordMessage(
+      response.data.message || "Password changed successfully!"
+    );
+
+    setPasswordForm({
+      current_password: "",
+      new_password: "",
+      new_password_confirmation: "",
+    });
+
+  } catch (err) {
+    const validationErrors = err.response?.data?.errors;
+
+    setPasswordError(
+      validationErrors
+        ? Object.values(validationErrors).flat().join(" ")
+        : err.response?.data?.message ||
+          "Unable to change password. Please try again."
+    );
+
+  } finally {
+    setPasswordLoading(false);
+  }
+};
+
 
 // SELECT CUSTOMER AVATAR
 const handleAvatarUpload = (event) => {
@@ -348,43 +411,70 @@ formData.append("_method", "PUT");
 
 
   
+
 useEffect(() => {
   const fetchProducts = async () => {
     try {
       setProductsLoading(true);
       setProductsError("");
 
-      const [
-        productResponse,
-        categoryResponse,
-        bestSellerResponse,
-      ] = await Promise.all([
-        api.get("/products"),
-        api.get("/category"),
-        api.get("/products/best-sellers"),
-      ]);
+      // Load the main products first.
+      const productResponse = await api.get("/products");
 
-      const productData = productResponse.data.data || [];
-      const categoryData = categoryResponse.data.data || [];
-      const bestSellerData = bestSellerResponse.data.data || [];
+      const productData =
+        productResponse.data?.data || [];
+
+      // Load categories and best sellers separately.
+      // Their errors will not stop the main products from loading.
+      let categoryData = [];
+      let bestSellerData = [];
+
+      try {
+        const categoryResponse = await api.get("/category");
+        categoryData = categoryResponse.data?.data || [];
+      } catch (error) {
+        console.error(
+          "CATEGORY API ERROR:",
+          error.response?.data || error
+        );
+      }
+
+      try {
+        const bestSellerResponse = await api.get(
+          "/products/best-sellers"
+        );
+        bestSellerData = bestSellerResponse.data?.data || [];
+      } catch (error) {
+        console.error(
+          "BEST SELLERS API ERROR:",
+          error.response?.data || error
+        );
+      }
 
       console.log("PRODUCT API RESPONSE:", productResponse.data);
-      console.log("BEST SELLERS API RESPONSE:", bestSellerResponse.data);
+      console.log("CATEGORY API RESPONSE:", categoryData);
+      console.log("BEST SELLERS API RESPONSE:", bestSellerData);
 
       const formatProduct = (product) => {
         const category = categoryData.find(
-          (item) => Number(item.id) === Number(product.category_id)
+          (item) =>
+            Number(item.id) === Number(product.category_id)
         );
 
         return {
           ...product,
           id: Number(product.id),
-          name: product.product_name,
-          category: category?.name || product.category_name || "Uncategorized",
+          name: product.product_name || "",
+          category:
+            category?.name ||
+            product.category_name ||
+            "Uncategorized",
           description: product.product_description || "",
           image: product.image_url || "",
-          rating: product.average_rating ?? null,
-          sold: Number(product.sold ?? product.total_sold ?? 0),
+          rating: product.rating ?? null,
+          sold: Number(
+            product.sold ?? product.total_sold ?? 0
+          ),
         };
       };
 
@@ -392,10 +482,17 @@ useEffect(() => {
       setBestSellers(bestSellerData.map(formatProduct));
 
     } catch (error) {
-      console.error("Error loading products:", error);
-      console.error("SERVER RESPONSE:", error.response?.data);
+      console.error(
+        "PRODUCT API ERROR:",
+        error.response?.data || error
+      );
 
-      setProductsError("Unable to load products. Please try again.");
+      console.error("ERROR STATUS:", error.response?.status);
+      console.error("ERROR URL:", error.config?.url);
+
+      setProductsError(
+        "Unable to load products. Please try again."
+      );
     } finally {
       setProductsLoading(false);
     }
@@ -403,6 +500,7 @@ useEffect(() => {
 
   fetchProducts();
 }, []);
+
 
 
 // LOAD REVIEWS WHEN A PRODUCT IS SELECTED
@@ -417,15 +515,60 @@ useEffect(() => {
 
       const allReviews = response.data.data || [];
 
+      console.log("REVIEW DATA:", JSON.stringify(allReviews, null, 2));
+      console.log("SELECTED PRODUCT ID:", selectedProduct.id);
+
+      console.log("ALL REVIEWS:", allReviews);
+      console.log("SELECTED PRODUCT:", selectedProduct);
+      console.log("SELECTED PRODUCT RATING:", selectedProduct?.rating);
+
+      
       const filteredReviews = allReviews.filter(
-        (review) =>
-          Number(review.product_id) === Number(selectedProduct.id)
-      );
+  (review) =>
+    Number(review.product_id) === Number(selectedProduct.id)
+);
 
-// SUBMIT CUSTOMER REVIEW
+// CALCULATE AVERAGE RATING
+const averageRating =
+  filteredReviews.length > 0
+    ? filteredReviews.reduce(
+        (total, review) => total + Number(review.score),
+        0
+      ) / filteredReviews.length
+    : null;
 
+const roundedRating =
+  averageRating !== null
+    ? Number(averageRating.toFixed(1))
+    : null;
 
-      setProductReviews(filteredReviews);
+if (selectedProduct.rating !== roundedRating) {
+  setSelectedProduct({
+    ...selectedProduct,
+    rating: roundedRating,
+  });
+}
+
+// UPDATE MAIN PRODUCT LIST
+setProducts((prevProducts) =>
+  prevProducts.map((product) =>
+    Number(product.id) === Number(selectedProduct.id)
+      ? { ...product, rating: roundedRating }
+      : product
+  )
+);
+
+// UPDATE BEST SELLERS
+setBestSellers((prevProducts) =>
+  prevProducts.map((product) =>
+    Number(product.id) === Number(selectedProduct.id)
+      ? { ...product, rating: roundedRating }
+      : product
+  )
+);
+
+setProductReviews(filteredReviews);
+      
     } catch (error) {
       console.error(
         "FETCH REVIEWS ERROR:",
@@ -445,6 +588,7 @@ useEffect(() => {
   const [cart, setCart] = useState(readSavedCart);
  const [checkout, setCheckout] = useState({
   payment_method: "Cash on Delivery",
+  fulfillment_type: "Delivery",
 });
 
 const [gcashNumber, setGcashNumber] = useState("");
@@ -499,7 +643,7 @@ const openNotifications = () => {
   setShowOrders(false);
 };
 const [orders, setOrders] = useState(() =>
-  readSavedData("4xabuoya-orders")
+  customer ? readSavedData("4xabuoya-orders") : []
 );
 
 // FETCH CUSTOMER NOTIFICATIONS FROM LARAVEL
@@ -556,9 +700,21 @@ const fetchOrders = async () => {
 
     const savedOrders = response.data.data || [];
 
+    console.table(
+  savedOrders.map((order) => ({
+    id: order.id,
+    order_status: order.order_status,
+    payment_method: order.payment_method,
+    payment_status: order.payment_status,
+  }))
+);
+
+    console.log("ORDERS FROM LARAVEL:", savedOrders);
+
     const formattedOrders = savedOrders.map((savedOrder) => ({
-      id: savedOrder.id,
-      payment_method: savedOrder.payment_method || "Cash on Delivery",
+  id: savedOrder.id,
+  fulfillment_type: savedOrder.fulfillment_type || "Delivery",
+  payment_method: savedOrder.payment_method || "Cash on Delivery",
       payment_status: savedOrder.payment_status || "pending",
       items: (savedOrder.items || []).map((item) => ({
         id: item.product_id,
@@ -581,18 +737,7 @@ const fetchOrders = async () => {
       createdAt: savedOrder.created_at,
     }));
 
-    setOrders((currentOrders) => {
-  const oldLocalOrders = currentOrders.filter(
-    (oldOrder) =>
-      !formattedOrders.some(
-        (newOrder) =>
-          String(newOrder.id) === String(oldOrder.id)
-      )
-  );
-
-  return [...formattedOrders, ...oldLocalOrders];
-});
-
+    setOrders(formattedOrders);
 
 
   } catch (error) {
@@ -675,7 +820,11 @@ const cartTotal = cart.reduce((total, item) => {
 
 // COUPON AND DELIVERY CALCULATIONS
 const shippingFee =
-  selectedCoupon?.code === "FREESHIP" && cartTotal >= 150 ? 0 : 50;
+  checkout.fulfillment_type === "Pickup"
+    ? 0
+    : selectedCoupon?.code === "FREESHIP" && cartTotal >= 150
+    ? 0
+    : 50;
 
 const couponDiscount = (() => {
   if (!selectedCoupon) return 0;
@@ -736,9 +885,16 @@ const cartItemCount = cart.reduce(
     localStorage.setItem("4xabuoya-cart", JSON.stringify(cart));
   }, [cart]);
 
-  useEffect(() => {
-    localStorage.setItem("4xabuoya-orders", JSON.stringify(orders));
-  }, [orders]);
+ useEffect(() => {
+  if (customer) {
+    localStorage.setItem(
+      "4xabuoya-orders",
+      JSON.stringify(orders)
+    );
+  } else {
+    localStorage.removeItem("4xabuoya-orders");
+  }
+}, [orders, customer]);
 
   useEffect(() => {
     localStorage.setItem(
@@ -979,7 +1135,11 @@ if (checkout.payment_method === "GCash") {
     const response = await api.post(
   "/order",
   {
-  shipping_address: customer.address,
+  fulfillment_type: checkout.fulfillment_type,
+  shipping_address:
+    checkout.fulfillment_type === "Delivery"
+      ? customer.address
+      : null,
   payment_method: checkout.payment_method,
   coupon_code: selectedCoupon?.code || null,
   items: cart.map((item) => ({
@@ -1000,6 +1160,7 @@ if (checkout.payment_method === "GCash") {
     
 const order = {
   id: savedOrder.id,
+  fulfillment_type: savedOrder.fulfillment_type || "Delivery",
   payment_method: savedOrder.payment_method || "Cash on Delivery",
   payment_status: savedOrder.payment_status || "pending",
   items: (savedOrder.items || []).map((item) => ({
@@ -1030,8 +1191,9 @@ total: Number(
 
     setSelectedCoupon(null);
     setCheckout({
-      payment_method: "Cash on Delivery",
-    });
+  payment_method: "Cash on Delivery",
+  fulfillment_type: "Delivery",
+});
 
     closeAllPages();
     setShowOrders(true);
@@ -1062,28 +1224,36 @@ total: Number(
 };
 
   // PRODUCT SEARCH
-  const searchText = search.trim().toLowerCase();
+const searchText = search.trim().toLowerCase();
 
-  const filteredProducts = products.filter((product) => {
-    const matchesCategory =
-      activeCategory === "All" ||
-      product.category === activeCategory;
+const filteredProducts = products.filter((product) => {
+  const productName = String(product.name || "").toLowerCase();
+  const productDescription = String(product.description || "").toLowerCase();
+  const productCategory = String(product.category || "").toLowerCase();
 
-    const matchesSearch =
-      product.name.toLowerCase().includes(searchText) ||
-      product.description.toLowerCase().includes(searchText) ||
-      product.category.toLowerCase().includes(searchText);
+  const matchesCategory =
+    activeCategory === "All" ||
+    productCategory === activeCategory.toLowerCase();
 
-    return matchesCategory && matchesSearch;
-  });
+  const matchesSearch =
+    productName.includes(searchText) ||
+    productDescription.includes(searchText) ||
+    productCategory.includes(searchText);
 
-  const displayedWishlist = wishlist.filter((product) => {
-    return (
-      product.name.toLowerCase().includes(searchText) ||
-      product.description.toLowerCase().includes(searchText) ||
-      product.category.toLowerCase().includes(searchText)
-    );
-  });
+  return matchesCategory && matchesSearch;
+});
+
+const displayedWishlist = wishlist.filter((product) => {
+  const productName = String(product.name || "").toLowerCase();
+  const productDescription = String(product.description || "").toLowerCase();
+  const productCategory = String(product.category || "").toLowerCase();
+
+  return (
+    productName.includes(searchText) ||
+    productDescription.includes(searchText) ||
+    productCategory.includes(searchText)
+  );
+});
 
   // HERE
   const renderProductCards = (items) =>
@@ -1127,12 +1297,17 @@ total: Number(
   View Details
 </button>
                 <div className="product-rating">
-                  <span>★</span> {product.rating}
-                  <span className="rating-divider">|</span>
-                  <span className="sold-count">
-                    {product.sold} sold
-                  </span>
-                </div>
+  <span>★</span>{" "}
+  {product.rating !== null && product.rating !== undefined
+    ? Number(product.rating).toFixed(1)
+    : "No rating yet"}
+
+  <span className="rating-divider">|</span>
+
+  <span className="sold-count">
+    {product.sold ?? 0} sold
+  </span>
+</div>
 
                 <div className="product-footer">
                   <strong className="product-price">
@@ -1203,6 +1378,73 @@ total: Number(
       </div>
     );
 
+
+// HANDLES SUBMIT REVIEW
+
+  const handleSubmitReview = async (event) => {
+  event.preventDefault();
+
+  if (!customer || !authToken) {
+    alert("Please log in to submit a review.");
+    return;
+  }
+
+  if (!selectedProduct) {
+    alert("Please select a product first.");
+    return;
+  }
+
+  if (!reviewComment.trim()) {
+    alert("Please write a review first.");
+    return;
+  }
+
+  try {
+    setReviewSubmitting(true);
+
+    await api.post(
+      "/rating-and-review",
+      {
+        product_id: selectedProduct.id,
+        score: reviewScore,
+        comment: reviewComment,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      }
+    );
+
+    alert("Your review has been submitted!");
+
+    setReviewComment("");
+    setReviewScore(5);
+
+    // Reload product reviews
+    const response = await api.get("/rating-and-review");
+
+    const reviews = response.data.data || response.data;
+
+    setProductReviews(
+      reviews.filter(
+        (review) =>
+          Number(review.product_id) === Number(selectedProduct.id)
+      )
+    );
+
+  } catch (error) {
+    console.error("Review submission error:", error);
+
+    alert(
+      error.response?.data?.message ||
+      "Unable to submit your review."
+    );
+
+  } finally {
+    setReviewSubmitting(false);
+  }
+};
 
  return (
   <>
@@ -1359,7 +1601,7 @@ total: Number(
             <Search size={20} />
 
             <input
-              type="search"
+              type="text"
               placeholder="Search for delicious food..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -1453,15 +1695,111 @@ total: Number(
       <p><strong>Name:</strong> {customerName}</p>
       <p><strong>Email:</strong> {customer.email}</p>
       <p><strong>Contact:</strong> {customer.contact_number}</p>
-      <p><strong>Address:</strong> {customerAddress}</p>
+      
+<p><strong>Address:</strong> {customerAddress}</p>
 
-      <button
-        type="button"
-        onClick={handleLogout}
-        className="account-logout"
-      >
-        Log Out
-      </button>
+
+{/* CHANGE PASSWORD BUTTON */}
+<div className="change-password-section">
+  <button
+  type="button"
+  className="change-password-button"
+  onClick={() => setShowPasswordModal(true)}
+>
+  Change Password
+</button>
+</div>
+
+{/* CHANGE PASSWORD POPUP */}
+{showPasswordModal && (
+  <div className="product-modal-overlay">
+    <div className="avatar-editor-modal">
+      <h3>Change Password</h3>
+
+      <form onSubmit={handleChangePassword}>
+        <input
+          type="password"
+          placeholder="Current Password"
+          value={passwordForm.current_password}
+          onChange={(e) =>
+            setPasswordForm({
+              ...passwordForm,
+              current_password: e.target.value,
+            })
+          }
+          required
+        />
+
+        <input
+          type="password"
+          placeholder="New Password (minimum 8 characters)"
+          value={passwordForm.new_password}
+          onChange={(e) =>
+            setPasswordForm({
+              ...passwordForm,
+              new_password: e.target.value,
+            })
+          }
+          minLength={8}
+          required
+        />
+
+        <input
+          type="password"
+          placeholder="Confirm New Password"
+          value={passwordForm.new_password_confirmation}
+          onChange={(e) =>
+            setPasswordForm({
+              ...passwordForm,
+              new_password_confirmation: e.target.value,
+            })
+          }
+          required
+        />
+
+        {passwordError && (
+          <p className="avatar-error">{passwordError}</p>
+        )}
+
+        {passwordMessage && (
+          <p style={{ color: "green" }}>{passwordMessage}</p>
+        )}
+
+        <div className="avatar-editor-buttons">
+          <button
+            type="button"
+            onClick={() => {
+              setShowPasswordModal(false);
+              setPasswordForm({
+                current_password: "",
+                new_password: "",
+                new_password_confirmation: "",
+              });
+              setPasswordError("");
+              setPasswordMessage("");
+            }}
+            disabled={passwordLoading}
+          >
+            Cancel
+          </button>
+
+          <button type="submit" disabled={passwordLoading}>
+            {passwordLoading ? "Changing..." : "Save Password"}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+)}
+
+<button
+  type="button"
+  onClick={handleLogout}
+  className="account-logout"
+>
+  Log Out
+</button>
+
       </div>
     )}
   </div>
@@ -1689,30 +2027,7 @@ total: Number(
                   </button>
                 ))}
               </div>
-            </section>
-
-            <section className="products-section" id="best-sellers">
-              <div className="section-heading product-heading">
-                <div>
-                  <span className="eyebrow">CUSTOMER FAVORITES</span>
-                  <h2>Best Sellers</h2>
-                  <p>Check out some of our most-loved products.</p>
-                </div>
-
-                <span className="product-count">
-                  {Math.min(bestSellers.length, 3)} products
-                </span>
-              </div>
-
-              {productsLoading ? (
-                <p>Loading products...</p>
-              ) : productsError ? (
-                <p>{productsError}</p>
-              ) : bestSellers.length === 0 ? (
-                <p>No best-selling products yet.</p>
-              ) : (
-                renderProductCards(bestSellers.slice(0, 3))
-              )}
+           
             </section>
 
             <section className="products-section" id="products">
@@ -1739,7 +2054,15 @@ total: Number(
                 </span>
               </div>
 
-              {renderProductCards(filteredProducts)}
+              {filteredProducts.length > 0 ? (
+  renderProductCards(filteredProducts)
+) : (
+  <p className="no-products-message">
+    {searchText
+      ? `No products found for "${search}".`
+      : "No products available in this category."}
+  </p>
+)}
             </section>
           </>
         )}
@@ -2031,8 +2354,12 @@ total: Number(
                 </div>
 
                 <div className="cart-summary">
-  <span>Subtotal</span>
-  <strong>{formatPrice(cartTotal)}</strong>
+  <span>
+    {checkout.fulfillment_type === "Pickup"
+      ? "Pickup Fee"
+      : "Delivery Fee"}
+  </span>
+  <strong>{formatPrice(shippingFee)}</strong>
 </div>
 
 <div className="cart-summary">
@@ -2084,32 +2411,72 @@ total: Number(
 
                 {/* CHECKOUT FORM */}
                {/* CHECKOUT DETAILS */}
+{/* CHECKOUT DETAILS */}
 <div className="checkout-details">
-  <h3>Delivery Information</h3>
 
-  {!customer ? (
-    <p>Please log in to continue with checkout.</p>
+  <h3>Order Fulfillment</h3>
+
+  <select
+    value={checkout.fulfillment_type}
+    onChange={(e) =>
+      setCheckout({
+        ...checkout,
+        fulfillment_type: e.target.value,
+      })
+    }
+  >
+    <option value="Delivery">Home Delivery</option>
+    <option value="Pickup">Store Pickup</option>
+  </select>
+
+  {checkout.fulfillment_type === "Delivery" ? (
+    <>
+      <h3>Delivery Information</h3>
+
+      {!customer ? (
+        <p>Please log in to continue with checkout.</p>
+      ) : (
+        <div className="customer-checkout-info">
+          <p>
+            <strong>Customer Name:</strong> {customerName}
+          </p>
+
+          <p>
+            <strong>Email:</strong> {customer.email}
+          </p>
+
+          <p>
+            <strong>Contact Number:</strong>{" "}
+            {customer.contact_number}
+          </p>
+
+          <p>
+            <strong>Delivery Address:</strong>{" "}
+            {customerAddress}
+          </p>
+        </div>
+      )}
+    </>
   ) : (
     <div className="customer-checkout-info">
+      <h3>Store Pickup Information</h3>
+      <p>
+        You selected Store Pickup. Please collect your order
+        at our store when it is ready.
+      </p>
       <p>
         <strong>Customer Name:</strong> {customerName}
       </p>
-
-      <p>
-        <strong>Email:</strong> {customer.email}
-      </p>
-
       <p>
         <strong>Contact Number:</strong>{" "}
-        {customer.contact_number}
+        {customer?.contact_number}
       </p>
-
       <p>
-        <strong>Delivery Address:</strong>{" "}
-        {customerAddress}
+        <strong>Pickup Fee:</strong> ₱0.00
       </p>
     </div>
   )}
+
 
   <h3>Payment Method</h3>
 
@@ -2301,13 +2668,23 @@ total: Number(
 
                 <div className="order-payment-info">
   <p>
+    <strong>Order Type:</strong>{" "}
+    {order.fulfillment_type === "Pickup"
+      ? "Store Pickup"
+      : "Home Delivery"}
+  </p>
+
+  <p>
     <strong>Payment Method:</strong>{" "}
     {order.payment_method || "Cash on Delivery"}
   </p>
 
   <p>
     <strong>Payment Status:</strong>{" "}
-    {order.payment_status === "paid" ? "Paid" : "Pending"}
+    {order.payment_status
+      ? order.payment_status.charAt(0).toUpperCase() +
+        order.payment_status.slice(1).toLowerCase()
+      : "Pending"}
   </p>
 </div>
 
@@ -2342,7 +2719,11 @@ total: Number(
   </div>
 
   <div className="cart-summary">
-    <span>Delivery Fee</span>
+    <span>
+  {order.fulfillment_type === "Pickup"
+    ? "Pickup Fee"
+    : "Delivery Fee"}
+</span>
     <strong>
       {formatPrice(order.shipping_fee ?? 0)}
     </strong>

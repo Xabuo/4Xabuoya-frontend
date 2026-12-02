@@ -2344,4 +2344,138 @@ input:focus-visible {
   .avatar-editor-modal .avatar-crop-container {
     height: 220px;
   }
+
+  .review-star-selector {
+  display: flex;
+  gap: 5px;
+  margin: 10px 0;
+}
+
+.review-star-selector button {
+  background: none;
+  border: none;
+  font-size: 28px;
+  color: #ccc;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.review-star-selector button.selected {
+  color: #f5b301;
+ }
+
+ .product-reviews-list {
+  display: flex !important;
+  flex-direction: column;
+  gap: 15px;
+  width: 100%;
+  margin-top: 20px;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.product-review-card {
+  display: block !important;
+  width: 100%;
+  padding: 15px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  color: #333;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.review-stars {
+  color: #f5b301;
+  font-size: 20px;
+  margin: 5px 0;
+}
+
+}
+
+.change-password-button {
+  width: 100%;
+  padding: 11px 15px;
+  margin-top: 10px;
+  border: none;
+  border-radius: 8px;
+  background: #a33a2b;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.change-password-button:hover {
+  background: #842d22;
+  transform: translateY(-1px);
+}
+
+/* CHANGE PASSWORD POPUP */
+
+.avatar-editor-modal h4 {
+  color: #a33a2b;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 20px;
+  margin: 0 0 18px;
+}
+
+.avatar-editor-modal input[type="password"] {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid #e5d5ca;
+  border-radius: 8px;
+  background: #fff;
+  color: #30251f;
+  font-size: 13px;
+  outline: none;
+}
+
+.avatar-editor-modal input[type="password"]:focus {
+  border-color: #a33a2b;
+  box-shadow: 0 0 0 3px rgba(163, 58, 43, 0.1);
+}
+
+/* CANCEL AND SAVE PASSWORD BUTTONS */
+
+.avatar-editor-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.avatar-editor-buttons button {
+  flex: 1;
+  min-height: 42px;
+  padding: 10px;
+  border: 1px solid #a33a2b;
+  border-radius: 8px;
+  background: #fff;
+  color: #a33a2b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.avatar-editor-buttons button:last-child {
+  background: #a33a2b;
+  color: white;
+}
+
+.avatar-editor-buttons button:first-child:hover {
+  background: #f7e6dc;
+}
+
+.avatar-editor-buttons button:last-child:hover {
+  background: #842d22;
+}
+
+.avatar-editor-buttons button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

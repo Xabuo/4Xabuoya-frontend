@@ -30,9 +30,11 @@ function App() {
       <Route path="/admin/orders" element={<AdminOrdersPage />} />
       <Route path="/admin/customers" element={<AdminCustomersPage />} />
       <Route path="/admin/reports" element={<AdminSalesReportsPage />} />
-      <Route path="/admin/sales-reports" element={<AdminSalesReportsPage />}
-      
+      <Route
+        path="/admin/sales-reports"
+        element={<AdminSalesReportsPage />}
       />
+      
       {/* EXISTING PRODUCT PAGES */}
       <Route element={<MainLayout />}>
         <Route path="/products" element={<ProductListPage />} />
